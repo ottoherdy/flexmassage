@@ -99,6 +99,13 @@ class Smoke(unittest.TestCase):
         self.assertEqual(code, 200)
         self.assertIn("text/css", ctype)
 
+    def test_home_screen_icon(self):
+        code, ctype, body = self.get("/icon-180.png")
+        self.assertEqual((code, ctype), (200, "image/png"))
+        self.assertTrue(body.startswith(b"\x89PNG"))
+        code, ctype, _ = self.get("/favicon.svg")
+        self.assertEqual((code, ctype), (200, "image/svg+xml"))
+
     def test_allow_list_is_strict(self):
         for path in ("/server.py", "/ds/../server.py", "/ds/MANIFEST", "/flexmassage_tider.json.tmp",
                      "/../etc/passwd", "/api/versions", "/data/"):

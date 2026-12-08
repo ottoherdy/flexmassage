@@ -5,7 +5,7 @@ Miljövariabler: PORT (8000), INTERVALL_MIN (30), OUT_DIR (/app/data) samt
 MOTTAGNINGAR och DAGAR som skickas vidare till flexmassage_tider.py.
 
 Vägar (allt annat ger 404): /, /index.html, /lediga_tider.html,
-/flexmassage_tider.json, /ds/<fil ur DS_FILES>, /status, /healthz (503 om
+/flexmassage_tider.json, /ds/<fil ur DS_FILES>, /favicon.svg, /icon-180.png, /status, /healthz (503 om
 OUT_DIR inte går att skriva) och /api/version -> {"version", "built"}.
 """
 import datetime as dt
@@ -48,6 +48,8 @@ def data_writable():
 WAITING = """<!doctype html><html lang="sv"><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta http-equiv="refresh" content="20"><title>Lediga massagetider</title>
+<link rel="icon" type="image/svg+xml" href="/favicon.svg"><link rel="apple-touch-icon" href="/icon-180.png">
+<meta name="apple-mobile-web-app-title" content="Flexmassage">
 <meta name="theme-color" content="#F6F2EB" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#17181A" media="(prefers-color-scheme: dark)">
 <link rel="stylesheet" href="ds/tokens.css"><link rel="stylesheet" href="ds/base.css">
@@ -66,6 +68,13 @@ DS_FILES = {
     "base.css": "text/css; charset=utf-8",
     "components.css": "text/css; charset=utf-8",
     "ds.js": "text/javascript; charset=utf-8",
+}
+
+# The logo: favicon and the home-screen icon (iPhone shows only the first letter
+# of the title without an apple-touch-icon in PNG). Same strict allow-list.
+ICON_FILES = {
+    "/favicon.svg": "image/svg+xml",
+    "/icon-180.png": "image/png",
 }
 
 
@@ -90,6 +99,9 @@ class Handler(http.server.SimpleHTTPRequestHandler):
                 return self.reply(404, b"Finns inte", "text/plain; charset=utf-8")
             with open(os.path.join(DS_DIR, name), "rb") as f:
                 return self.reply(200, f.read(), DS_FILES[name])
+        if path in ICON_FILES:
+            with open(os.path.join(HERE, path[1:]), "rb") as f:
+                return self.reply(200, f.read(), ICON_FILES[path])
         if path in ("/", "/index.html"):
             page = os.path.join(ft.OUT_DIR, "lediga_tider.html")
             if not os.path.exists(page):

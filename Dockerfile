@@ -7,7 +7,7 @@ ENV TZ=Europe/Stockholm \
     INTERVALL_MIN=30
 
 WORKDIR /app
-COPY flexmassage_tider.py server.py mall.html VERSION ./
+COPY flexmassage_tider.py server.py mall.html VERSION favicon.svg icon-180.png ./
 COPY ds ./ds
 # CI passes APP_VERSION (0.<minor>.<run number>); a local build falls back to the
 # VERSION file. The build time is written next to it for /api/version.
