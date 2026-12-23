@@ -215,9 +215,12 @@ a.row:hover, button.row:hover { background: color-mix(in srgb, var(--surface-2) 
 
 /* Växel (av/på) */
 .switch { position: relative; width: 48px; height: 28px; flex: none; appearance: none; margin: 0; border-radius: 14px; background: var(--line); transition: background .15s; }
-.switch::after { content: ""; position: absolute; top: 3px; left: 3px; width: 22px; height: 22px; border-radius: 50%; background: #FFF; box-shadow: var(--shadow); transition: transform .15s; }
+.switch::after { content: ""; position: absolute; top: 3px; left: 3px; width: 22px; height: 22px; border-radius: 11px; background: #FFF; box-shadow: var(--shadow); transition: left .24s cubic-bezier(.3,1.35,.5,1), width .12s ease-out; }
 .switch:checked { background: var(--acc); }
-.switch:checked::after { transform: translateX(20px); }
+.switch:checked::after { left: 23px; }
+/* 0.6.0: knoppen trycks ut medan man håller, och slår sedan över */
+.switch:active::after { width: 28px; }
+.switch:checked:active::after { left: 17px; }
 
 /* Fotoyta / dra-och-släpp */
 .drop {
@@ -276,6 +279,56 @@ a.row:hover, button.row:hover { background: color-mix(in srgb, var(--surface-2) 
 .kpi b { font-size: 22px; font-weight: 650; letter-spacing: -0.02em; line-height: 1.2; font-variant-numeric: tabular-nums; }
 .kpi span { font-size: var(--fs-sm); color: var(--dim); }
 .kpi .ok { color: var(--ok); } .kpi .warn { color: var(--warn); } .kpi .danger { color: var(--danger); }
+
+/* ---------- Flikrad i botten (valfri, 0.5.0) ----------
+ * <nav class="tabbar" aria-label="…"><div><button aria-current="page">Hem</button>…</div></nav>
+ * Högst fyra flikar, samma vyer som är appens huvuddelar. Rubrikraden och menyn
+ * finns kvar: flikraden är en genväg, inte appens enda navigering. Sidan,
+ * toasten och den svävande knappen lyfts över den. */
+.tabbar {
+  position: fixed; left: 0; right: 0; bottom: calc(env(safe-area-inset-bottom) + 12px); z-index: 22;
+  display: flex; justify-content: center; padding: 0 var(--s3); pointer-events: none;
+}
+.tabbar > div {
+  pointer-events: auto; display: flex; gap: 4px; max-width: 100%;
+  background: var(--surface); border: 1px solid var(--line); border-radius: 999px;
+  padding: 5px; box-shadow: var(--shadow-pop);
+}
+.tabbar button, .tabbar a {
+  min-height: var(--tap); padding: 0 15px; border: 0; border-radius: 999px; background: transparent;
+  display: inline-flex; align-items: center; white-space: nowrap; text-decoration: none;
+  font: inherit; font-size: var(--fs-md); font-weight: 600; color: var(--dim); cursor: pointer;
+}
+.tabbar [aria-current="page"] { background: var(--acc-soft); color: var(--acc-text); }
+@media (max-width: 430px) { .tabbar button, .tabbar a { padding: 0 11px; font-size: var(--fs-sm); } }
+body:has(.tabbar) .page { padding-bottom: calc(var(--s8) + 76px); }
+body:has(.tabbar) .toast, body:has(.tabbar) .fab { bottom: calc(env(safe-area-inset-bottom) + 84px); }
+
+/* ---------- Detaljer (0.6.0) ----------
+ * Knapp som visar sitt resultat: progress(knapp, promise) i ds.js.
+ * Håll för att bekräfta: <button class="btn ghost danger hold" data-hold="1200">, händelsen ds:confirm.
+ * Glidande segmentknapp: <div class="seg glide">, ds.js lägger markeringen.
+ * Skelett: <span class="skel" style="width:60%"></span>; data som kommer in: .fade-in.
+ * Menyn växer ur sin knapp. "Minska rörelse" stänger av allt (base.css).
+ * Bara tillägg: inget här ändrar hur en befintlig sida ser ut i vila; allt nytt
+ * gäller först när appen lägger till klassen eller anropet. */
+.btn[aria-busy="true"] { cursor: progress; }
+.btn[aria-busy="true"]::before { content: ""; width: 14px; height: 14px; flex: none; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: ds-spin .8s linear infinite; }
+.btn.is-done, .btn.is-failed { background: var(--ok); border-color: var(--ok); color: var(--surface); opacity: 1; filter: none; }
+.btn.is-failed, .btn.hold.hold.is-done { background: var(--danger); border-color: var(--danger); }
+.btn.hold { --hold: 0; touch-action: none; -webkit-user-select: none; user-select: none; }
+.btn.hold, .btn.ghost.hold { background-image: linear-gradient(90deg, color-mix(in srgb, currentColor 22%, transparent) calc(var(--hold) * 100%), transparent 0); }
+.seg.glide { position: relative; }
+.seg.glide > button, .seg.glide > a { position: relative; z-index: 1; }
+.seg.glide > [aria-pressed="true"], .seg.glide > [aria-current="page"], .seg.glide > .on { background: transparent; box-shadow: none; }
+.seg.glide > .seg-pill { position: absolute; top: 3px; bottom: 3px; left: 0; border-radius: 8px; background: var(--surface); box-shadow: var(--shadow); pointer-events: none;
+  transition: transform .26s cubic-bezier(.2,.8,.2,1), width .26s cubic-bezier(.2,.8,.2,1); }
+.skel { display: block; height: .9em; border-radius: 6px; background: linear-gradient(90deg, var(--surface-2) 25%, var(--line) 50%, var(--surface-2) 75%) 0 0 / 300% 100%; animation: ds-shine 1.6s ease-in-out infinite; }
+.fade-in { animation: ds-fade .3s ease-out both; }
+.menu:not([hidden]) { transform-origin: top right; animation: ds-pop .18s cubic-bezier(.2,.8,.2,1); }
+@keyframes ds-shine { from { background-position: 100% 0; } to { background-position: 0 0; } }
+@keyframes ds-fade { from { opacity: 0; } }
+@keyframes ds-pop { from { opacity: 0; transform: scale(.94); } }
 
 /* ---------- Ark (dialog nerifrån) ---------- */
 dialog.sheet {

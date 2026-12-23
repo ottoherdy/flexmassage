@@ -4,6 +4,7 @@
 //   wraps     gränssnittstext som bryts till två rader (löptext undantagen)
 //   contrast  text under 4,5:1 (stor text 3:1)
 //   taps      tryckbart under --tap
+//   zoom      fält med text under 16 px (iOS zoomar in vid fokus)
 //
 //   node ds-check/check.mjs [ds-check.json]
 //
@@ -21,7 +22,7 @@ import { fileURLToPath } from 'node:url';
 const here = dirname(fileURLToPath(import.meta.url));
 const VERSION = (() => { try { return readFileSync(join(here, 'VERSION'), 'utf8').trim(); } catch { return '?'; } })();
 const PROBE = readFileSync(join(here, 'probe.js'), 'utf8');
-const KINDS = ['overflow', 'wraps', 'contrast', 'taps'];
+const KINDS = ['overflow', 'wraps', 'contrast', 'taps', 'zoom'];
 const VIEW = { width: 390, height: 844 };
 
 const cfgPath = resolve(process.argv[2] || 'ds-check.json');
@@ -196,19 +197,21 @@ for (const theme of ['light', 'dark']) {
     for (const f of r.contrast) keep('contrast', f, where);
     if (theme === 'light') for (const f of r.taps) keep('taps', f, where);
     if (theme === 'light') for (const f of r.tapsAllowed || []) keep('allowed', f, where);
-    const n = (r.overflow > 0 ? 1 : 0) + r.wraps.length + r.contrast.length + (theme === 'light' ? r.taps.length : 0);
+    if (theme === 'light') for (const f of r.zoom || []) keep('zoom', f, where);
+    const n = (r.overflow > 0 ? 1 : 0) + r.wraps.length + r.contrast.length + (theme === 'light' ? r.taps.length + (r.zoom || []).length : 0);
     console.log(`${n ? '•' : '✓'} ${where}${moved}${n ? `  ${n} fynd` : ''}`);
   }
 }
 
 // Små kontroller som appen valt att behålla små (tapsAllow): räknas inte som fynd
 // men listas, så att undantaget syns i varje körning.
-const title = { overflow: 'Spiller över skärmens bredd', wraps: 'Gränssnittstext på två rader', contrast: 'Kontrast under kravet', taps: 'Träffytor under --tap' };
+const title = { overflow: 'Spiller över skärmens bredd', wraps: 'Gränssnittstext på två rader', contrast: 'Kontrast under kravet', taps: 'Träffytor under --tap', zoom: 'Fält under 16 px (iOS zoomar in)' };
 const line = {
   overflow: f => `+${f.px}px`,
   wraps: f => `${f.el}  "${f.text}" (${f.lines} rader)`,
   contrast: f => `${f.ratio}:1 < ${f.need}  ${f.el} ${f.size}px  "${f.text}"`,
   taps: f => `${f.w}×${f.h}${f.miss ? " (" + f.miss + ")" : ""}  ${f.el}  "${f.text}"`,
+  zoom: f => `${f.size}px < 16  ${f.el}  "${f.text}"`,
 };
 if (found.allowed.size) {
   console.log(`\nUndantagna små kontroller (${found.allowed.size}, tapsAllow i ds-check.json):`);
