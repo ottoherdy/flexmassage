@@ -1,5 +1,5 @@
 // Mätningen som check.mjs kör inne i varje sida (Runtime.evaluate). Ett uttryck
-// som returnerar ett Promise med { overflow, wraps, contrast, taps }.
+// som returnerar ett Promise med { overflow, wraps, contrast, taps, zoom }.
 //
 // Reglerna är designsystemets (README.md):
 //   - gränssnittstext bryts aldrig till två rader; löptext (stycken, numrerade
@@ -7,6 +7,7 @@
 //   - kontrast minst 4,5:1 (stor text 3:1, som i WCAG)
 //   - allt tryckbart minst --tap (44 px)
 //   - inget får spilla över skärmens bredd
+//   - fält man skriver i har minst 16 px text (annars zoomar iOS in vid fokus)
 //
 // Löptext är det som står i LOPTEXT nedan. En app som har löptext i något annat
 // element märker det med data-lopetext.
@@ -97,7 +98,22 @@
       if (st.display === 'none' || st.visibility === 'hidden' || st.opacity === '0') return false;
     }
     const r = el.getBoundingClientRect();
-    return r.width > 0 && r.height > 0;
+    if (!(r.width > 0 && r.height > 0)) return false;
+    // Helt bortklippt av en förfader med overflow (ett hopfällt dragspel med
+    // höjd 0, en stängd <details>): syns inte och kan inte tryckas på (1.3.1).
+    let L = r.left, T = r.top, R = r.right, B = r.bottom;
+    for (let n = el.parentElement; n && n !== document.body && n !== document.documentElement; n = n.parentElement) {
+      if (n.matches('details:not([open])') && !el.closest('summary')) return false;
+      const st = getComputedStyle(n);
+      // Bara hidden/clip klipper bort för gott; en rullbar ruta går att rulla fram.
+      const cx = /hidden|clip/.test(st.overflowX), cy = /hidden|clip/.test(st.overflowY);
+      if (!cx && !cy) continue;
+      const q = n.getBoundingClientRect();
+      if (cx) { L = Math.max(L, q.left); R = Math.min(R, q.right); }
+      if (cy) { T = Math.max(T, q.top); B = Math.min(B, q.bottom); }
+      if (R - L < 1 || B - T < 1) return false;
+    }
+    return true;
   };
   const text = s => s.replace(/\s+/g, ' ').trim().slice(0, 40);
   const isEmoji = s => /^[\p{Extended_Pictographic}\u{FE0F}\s]+$/u.test(s);
@@ -277,5 +293,20 @@
     (ALLOW && el.closest(ALLOW) ? tapsAllowed : taps).push(f);
   }
 
-  return JSON.stringify({ overflow, wraps, contrast, taps, tapsAllowed, tap });
+  // Zoom: iOS zoomar in sidan när ett fält med text under 16 px får fokus.
+  // Allt man skriver eller väljer i ska därför ha minst 16 px (1.4.0).
+  const zoom = [];
+  const FIELDS = 'input:not([type=hidden], [type=checkbox], [type=radio], [type=range], [type=color], [type=file], [type=button], [type=submit], [type=reset], [type=image]), select, textarea, [contenteditable]:not([contenteditable=false])';
+  for (const el of document.querySelectorAll(FIELDS)) {
+    if (!visible(el) || el.disabled) continue;
+    const size = parseFloat(getComputedStyle(el).fontSize);
+    if (!(size < 16)) continue;
+    const what = text(el.getAttribute('aria-label') || el.getAttribute('placeholder') || el.name || el.id || '');
+    const k = 'z' + label(el) + what;
+    if (seen.has(k)) continue;
+    seen.add(k);
+    zoom.push({ el: label(el), text: what, size: Math.round(size * 10) / 10 });
+  }
+
+  return JSON.stringify({ overflow, wraps, contrast, taps, tapsAllowed, zoom, tap });
 })()

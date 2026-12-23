@@ -27,6 +27,8 @@ img, svg, video { display: block; max-width: 100%; }
 svg { flex: none; }
 
 button, input, select, textarea { font: inherit; color: inherit; }
+/* Fält man skriver i är minst 16 px: under det zoomar iOS in sidan vid fokus. */
+input, select, textarea { font-size: max(16px, 1em); }
 button { cursor: pointer; }
 button:disabled { cursor: default; opacity: .5; }
 

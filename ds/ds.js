@@ -77,3 +77,101 @@ export function toast(message, { action, onAction, kind = '', ms } = {}) {
   toastTimer = setTimeout(() => { el.remove(); if (toastEl === el) toastEl = null; }, ms ?? (action ? 6000 : 2500));
   return el;
 }
+
+// ---------- Detaljer (0.6.0) ----------
+//
+// progress(knapp, promise, { busy, done, failed }): knappen visar "Sparar…" på
+//   plats, sedan "Sparat" (grön) eller "Inte sparat" (röd), och återgår efter 2 s.
+//   Returnerar promisets värde (kastar vidare vid fel).
+// Håll för att bekräfta: <button class="btn ghost danger hold" data-hold="1200">.
+//   Fylls medan man håller (finger, mus, mellanslag, Enter); släpper man för
+//   tidigt börjar den om. Full → händelsen "ds:confirm" på knappen.
+// Glidande segmentknapp: <div class="seg glide">. Markeringen glider till det
+//   alternativ som har aria-pressed="true", aria-current="page" eller .on; appen
+//   sätter dem själv. Ritas segmentknappen om: anropa glide().
+
+export async function progress(button, work, { busy = 'Sparar…', done = 'Sparat', failed = 'Inte sparat' } = {}) {
+  const label = button.innerHTML;
+  button.setAttribute('aria-busy', 'true');
+  button.disabled = true;
+  button.textContent = busy;
+  try {
+    const result = await work;
+    button.classList.add('is-done');
+    button.textContent = done;
+    return result;
+  } catch (err) {
+    button.classList.add('is-failed');
+    button.textContent = failed;
+    throw err;
+  } finally {
+    button.removeAttribute('aria-busy');
+    setTimeout(() => {
+      button.classList.remove('is-done', 'is-failed');
+      button.innerHTML = label;
+      button.disabled = false;
+    }, 2000);
+  }
+}
+
+let holding = null;
+function holdStart(b, e) {
+  if (holding || b.disabled || b.classList.contains('is-done')) return;
+  e.preventDefault();
+  const ms = Number(b.dataset.hold) || 1200;
+  const t0 = performance.now();
+  holding = { b, raf: 0 };
+  const tick = (now) => {
+    if (!holding || holding.b !== b) return;
+    const p = Math.min(1, (now - t0) / ms);
+    b.style.setProperty('--hold', p);
+    if (p < 1) { holding.raf = requestAnimationFrame(tick); return; }
+    holding = null;
+    b.classList.add('is-done');
+    b.dispatchEvent(new CustomEvent('ds:confirm', { bubbles: true }));
+    setTimeout(() => { b.classList.remove('is-done'); b.style.setProperty('--hold', 0); }, 2000);
+  };
+  holding.raf = requestAnimationFrame(tick);
+}
+function holdStop() {
+  if (!holding) return;
+  cancelAnimationFrame(holding.raf);
+  holding.b.style.setProperty('--hold', 0);
+  holding = null;
+}
+document.addEventListener('pointerdown', (e) => {
+  const b = e.target instanceof Element && e.target.closest('.btn.hold');
+  if (b && e.button === 0) holdStart(b, e);
+});
+document.addEventListener('keydown', (e) => {
+  const b = e.target instanceof Element && e.target.closest('.btn.hold');
+  if (b && (e.key === ' ' || e.key === 'Enter') && !e.repeat) holdStart(b, e);
+});
+for (const t of ['pointerup', 'pointercancel', 'keyup', 'focusout']) document.addEventListener(t, holdStop);
+document.addEventListener('pointerleave', (e) => { if (holding && e.target === holding.b) holdStop(); }, true);
+document.addEventListener('contextmenu', (e) => { if (e.target instanceof Element && e.target.closest('.btn.hold')) e.preventDefault(); });
+
+const segSizes = typeof ResizeObserver === 'function' ? new ResizeObserver((es) => es.forEach((x) => place(x.target))) : null;
+function place(seg) {
+  const pill = seg.querySelector(':scope > .seg-pill');
+  const on = seg.querySelector(':scope > [aria-pressed="true"], :scope > [aria-current="page"], :scope > .on');
+  if (!pill) return;
+  pill.style.opacity = on ? '1' : '0';
+  if (on) { pill.style.width = on.offsetWidth + 'px'; pill.style.transform = `translateX(${on.offsetLeft}px)`; }
+}
+export function glide(root = document) {
+  for (const seg of root.querySelectorAll('.seg.glide')) {
+    if (seg.querySelector(':scope > .seg-pill')) { place(seg); continue; }
+    const pill = document.createElement('span');
+    pill.className = 'seg-pill';
+    pill.setAttribute('aria-hidden', 'true');
+    pill.style.transition = 'none';
+    seg.prepend(pill);
+    place(seg);
+    requestAnimationFrame(() => { pill.style.transition = ''; });
+    new MutationObserver(() => place(seg)).observe(seg, { subtree: true, attributes: true, attributeFilter: ['aria-pressed', 'aria-current', 'class'] });
+    if (segSizes) segSizes.observe(seg);
+  }
+}
+if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => glide());
+else glide();
