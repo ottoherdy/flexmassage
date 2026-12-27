@@ -16,6 +16,7 @@ import http.cookiejar
 import json
 import os
 import re
+import socket
 import ssl
 import sys
 import time
@@ -31,7 +32,28 @@ MOTTAGNINGAR = [m.strip().upper() for m in os.environ.get(
 HERE = os.path.dirname(os.path.abspath(__file__))
 OUT_DIR = os.environ.get("OUT_DIR", HERE)
 WORKERS = 4
+DNS_TTL = 300
 CTX = ssl.create_default_context(cafile="/etc/ssl/cert.pem" if os.path.exists("/etc/ssl/cert.pem") else None)
+
+
+_resolve = socket.getaddrinfo
+_dns = {}
+
+
+def cached_getaddrinfo(*args, **kwargs):
+    """Slå upp varje adress högst var DNS_TTL:e sekund. Varje anrop öppnar en egen
+    anslutning, så utan detta ställer en hämtning över tusen DNS-frågor i minuten och
+    Pi-hole spärrar hela servern (2026-12-27). Misslyckade uppslagningar sparas inte."""
+    key = (args, tuple(sorted(kwargs.items())))
+    hit = _dns.get(key)
+    if hit and time.monotonic() - hit[0] < DNS_TTL:
+        return hit[1]
+    result = _resolve(*args, **kwargs)
+    _dns[key] = (time.monotonic(), result)
+    return result
+
+
+socket.getaddrinfo = cached_getaddrinfo
 
 
 def strip(s):
