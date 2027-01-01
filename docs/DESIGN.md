@@ -4,10 +4,10 @@ Beslut och varför, nyaste överst. Det som är standard för alla appar står i
 `~/Documents/app-arkitektur.md` och upprepas inte här.
 
 ## 2026-11-04 · Port 8000 i containern
-Python-standarden. Värdporten 8791 är oförändrad; NPM-värd 39 pekar på `flexmassage:8000`.
+Python-standarden. Värdporten är oförändrad; den lokala proxyn pekar på containerns port 8000.
 
 ## 2026-11-03 · Nås bara inifrån, ingen inloggning
-Sidan visar bara lediga tider, så den ligger i lokala NPM utan Authelia och utan egen
+Sidan visar bara lediga tider, så den ligger bakom den lokala proxyn utan portalinloggning och utan egen
 inloggning.
 
 ## 2026-11-03 · Hjälpmedel i designsystemet

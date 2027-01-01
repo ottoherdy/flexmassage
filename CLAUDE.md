@@ -16,13 +16,13 @@ python -B -m unittest discover -s tests -v
 
 ## Deploy
 
-Push till `main` → CI → image → `watchtower-snabb`. Compose/env: `~/other-sync/Claude/docker-local/deploy/deploy.py flexmassage --dry-run`. Stacken `flexmassage` (84) på docker-local.
+Push till `main` → CI → image → `watchtower-snabb`. Ändrad compose/env går ut med det privata deploy-skriptet (`deploy.py flexmassage --dry-run`); driftdetaljerna (värd, stack, portar, proxy) finns i den privata deploy-konfigurationen, inte här.
 
 Ingen merge, ingen push till `main` och ingen deploy utan att Otto bett om det.
 
 ## Fällor
 
-- Bara hemma (lokala NPM-värd 39 → `flexmassage:8000`).
+- Nås bara från hemnätet via den lokala proxyn; containern lyssnar på 8000.
 - Var snäll mot baraboka.se: `INTERVALL_MIN` inte under ~15.
 - `MOTTAGNINGAR` matchas i versaler; ett felstavat namn ger tyst 0 mottagningar.
 - Inga hemligheter i git, inte heller i compose (bara env-namn). Tester med datum relativt till idag.

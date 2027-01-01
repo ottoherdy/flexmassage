@@ -41,12 +41,12 @@ python3 -B -m unittest discover -s tests   # rökprov mot fejkad data, rör aldr
 Push till `main` → CI kör grinden → bygger imagen (bara amd64) → `watchtower-snabb`
 rullar ut den inom fem minuter (containern står i dess namnlista).
 
-Stacken `flexmassage (84)` på docker-local (VM 104, 10.20.2.101). Ändrad compose eller env går ut med
-`~/other-sync/Claude/docker-local/deploy/deploy.py flexmassage --dry-run` och sedan utan
-`--dry-run`; hemligheterna står i stackens env (eller hämtas ur valvet via `apps.toml`).
+Ändrad compose eller env går ut med det privata deploy-skriptet (`deploy.py flexmassage --dry-run`
+och sedan utan `--dry-run`). Driftdetaljerna (värd, stack, portar, proxy) och hemligheterna
+finns i den privata deploy-konfigurationen, inte i det här repot.
 
-Bara hemma: `flexmassage.other.nu` i lokala NPM (värd 39 → `flexmassage:8000` på `edge`)
-och värdport 8791. Containern kör som uid 10001 och skriver bara i `/app/data`.
+Sidan nås bara från hemnätet, via en lokal omvänd proxy. Containern lyssnar på 8000,
+kör som uid 10001 och skriver bara i `/app/data`.
 
 ## Architecture
 
