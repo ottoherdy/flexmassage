@@ -4,6 +4,9 @@ import functools
 import http.server
 import json
 import os
+import re
+import shutil
+import subprocess
 import sys
 import tempfile
 import threading
@@ -93,6 +96,37 @@ class Smoke(unittest.TestCase):
         code, ctype, body = self.get("/flexmassage_tider.json")
         self.assertEqual(code, 200)
         self.assertEqual(json.loads(body)["tider"][0]["mottagning"], "ALMEDAL")
+
+    @unittest.skipUnless(shutil.which("node"), "node saknas")
+    def test_names_from_baraboka_render_as_text(self):
+        """Names come from baraboka.se. Run the page script against a stub DOM and
+        check that markup in a name ends up escaped in everything set as innerHTML."""
+        evil = "<img src=x onerror=alert(1)>"
+        data = {"hamtat": "2026-11-03T08:00", "dagar": 14, "misslyckade": [],
+                "tider": [{"mottagning": evil, "behandling": evil + " 50 min", "datum": "2026-11-04",
+                           "start": evil, "slut": "09:50", "massor": evil + "\"'&"}]}
+        ft.build_page(data)
+        page = open(os.path.join(ft.OUT_DIR, "lediga_tider.html"), encoding="utf-8").read()
+        script = re.findall(r"<script>(.*?)</script>", page, re.S)[0]
+        stub = """
+const sink = [];
+const el = () => ({ value: "", options: [], dataset: {}, textContent: "",
+  classList: { contains: () => false }, querySelectorAll: () => [], addEventListener() {},
+  set innerHTML(v) { sink.push(String(v)); } });
+const els = {};
+globalThis.document = { getElementById: id => els[id] || (els[id] = el()) };
+globalThis.localStorage = { getItem: () => null, setItem() {} };
+globalThis.setInterval = () => 0;
+"""
+        tail = "\nprocess.stdout.write(JSON.stringify(sink));\n"
+        out = subprocess.run(["node", "-e", stub + script + tail], capture_output=True, text=True, timeout=30)
+        self.assertEqual(out.returncode, 0, out.stderr)
+        html = "".join(json.loads(out.stdout))
+        self.assertIn("&lt;img src=x onerror=alert(1)&gt;", html)
+        self.assertNotIn("<img", html.lower())
+        self.assertIn("&quot;&#39;&amp;", html)
+        # No raw quote from the data may close an attribute: every value="…" stays intact.
+        self.assertNotIn('"\'&', html)
 
     def test_design_system(self):
         code, ctype, body = self.get("/ds/tokens.css")

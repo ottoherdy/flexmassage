@@ -67,6 +67,8 @@ const lenOf = b => +(b.match(/(\d+)\s*min\s*$/i) || [0, 0])[1];
 const DAYS = ["söndag","måndag","tisdag","onsdag","torsdag","fredag","lördag"];
 const MONTHS = ["januari","februari","mars","april","maj","juni","juli","augusti","september","oktober","november","december"];
 const today = new Date().toISOString().slice(0, 10);
+// All data comes from baraboka.se: escape every value before it goes into innerHTML.
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const first = s => s.charAt(0).toUpperCase() + s.slice(1);
 const shortDay = d => { if (d === today) return "Idag"; const x = new Date(d + "T12:00"); return `${first(DAYS[x.getDay()].slice(0, 3))} ${x.getDate()}/${x.getMonth() + 1}`; };
 const dayLabel = d => { const x = new Date(d + "T12:00"); return `${DAYS[x.getDay()]} ${x.getDate()} ${MONTHS[x.getMonth()]}`; };
@@ -97,13 +99,13 @@ const hasV = (f, v) => { const el = $(f); return isSeg(el) ? segBtns(el).some(b 
 function fill(sel, opts, all) {
   if (isSeg(sel)) {
     sel.innerHTML = `<button type="button" data-v="" aria-pressed="true">${all}</button>` +
-      opts.map(o => `<button type="button" data-v="${o.v}" aria-pressed="false">${o.t}</button>`).join("");
+      opts.map(o => `<button type="button" data-v="${esc(o.v)}" aria-pressed="false">${esc(o.t)}</button>`).join("");
     return;
   }
   sel.innerHTML = `<option value="">${all}</option>` + opts.map(o => typeof o === "string"
-    ? `<option value="${o}">${o}</option>` : o.group
-      ? `<optgroup label="${o.group}">${o.items.map(i => `<option value="${i}">${cap(i)}</option>`).join("")}</optgroup>`
-      : `<option value="${o.v}">${o.t}</option>`).join("");
+    ? `<option value="${esc(o)}">${esc(o)}</option>` : o.group
+      ? `<optgroup label="${esc(o.group)}">${o.items.map(i => `<option value="${esc(i)}">${esc(cap(i))}</option>`).join("")}</optgroup>`
+      : `<option value="${esc(o.v)}">${esc(o.t)}</option>`).join("");
 }
 const locs = uniq(rows.map(r => r.mottagning));
 fill($("f-loc"), ["Stockholm","Göteborg","Kungsbacka","Övriga orter"].map(c => ({ group: c, items: locs.filter(l => city(l) === c).sort() })).filter(g => g.items.length), "Alla");
@@ -131,10 +133,10 @@ function render() {
     .forEach(s => { if (!byDay.has(s.datum)) byDay.set(s.datum, []); byDay.get(s.datum).push(s); });
   $("count").textContent = `${slots.size} starttider på ${byDay.size} dagar`;
   $("out").innerHTML = byDay.size ? [...byDay].map(([d, list]) => `
-    <section class="flex-day"><h2 class="sech"><span>${first(dayLabel(d))}</span>${d === today ? '<span class="pill acc">Idag</span>' : ""}<small>${list.length} tider</small></h2>
-    <div class="card">${list.map(s => `<div class="row"><span class="lead flex-time">${s.start}</span>
-      <span class="main"><span class="text">${cap(s.mottagning)} <span class="flex-who">· ${s.massor}</span></span><span class="meta">${s.kind}</span></span>
-      <span class="trail">${[...s.lens].sort((a, b) => a - b).join(" · ")} min</span></div>`).join("")}</div></section>`).join("")
+    <section class="flex-day"><h2 class="sech"><span>${esc(first(dayLabel(d)))}</span>${d === today ? '<span class="pill acc">Idag</span>' : ""}<small>${list.length} tider</small></h2>
+    <div class="card">${list.map(s => `<div class="row"><span class="lead flex-time">${esc(s.start)}</span>
+      <span class="main"><span class="text">${esc(cap(s.mottagning))} <span class="flex-who">· ${esc(s.massor)}</span></span><span class="meta">${esc(s.kind)}</span></span>
+      <span class="trail">${esc([...s.lens].sort((a, b) => a - b).join(" · "))} min</span></div>`).join("")}</div></section>`).join("")
     : `<div class="card empty"><b>Inga lediga tider</b>Prova att ta bort ett filter.</div>`;
 }
 F.forEach(f => $(f).addEventListener(isSeg($(f)) ? "click" : "change", e => {
